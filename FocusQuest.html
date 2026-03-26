@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Focus Quest Pro+</title>
+
+<style>
+:root {
+  --bg: linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+  --card: rgba(255,255,255,0.05);
+  --accent: #00ffcc;
+}
+
+body {
+  margin:0;
+  font-family:"Poppins",sans-serif;
+  background:var(--bg);
+  color:white;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+}
+
+.container {
+  width:360px;
+  padding:20px;
+  border-radius:20px;
+  backdrop-filter:blur(15px);
+  background:var(--card);
+  text-align:center;
+}
+
+.timer { font-size:48px; margin:10px 0; }
+
+.stats {
+  display:flex;
+  justify-content:space-between;
+  font-size:13px;
+}
+
+.progress {
+  height:8px;
+  background:#444;
+  border-radius:10px;
+  overflow:hidden;
+  margin:10px 0;
+}
+
+.bar {
+  height:100%;
+  width:0%;
+  background:var(--accent);
+}
+
+button {
+  padding:8px;
+  margin:4px;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+  background:var(--accent);
+}
+
+input {
+  width:100%;
+  padding:8px;
+  border-radius:10px;
+  border:none;
+  text-align:center;
+  margin-top:5px;
+}
+
+.section {
+  margin-top:10px;
+  font-size:12px;
+  text-align:left;
+}
+
+/* themes */
+.dark { --bg:#111; }
+.neon { --bg:black; --accent:#ff00ff; }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>🎯 Focus Quest</h2>
+
+<div class="stats">
+  <div>XP: <span id="xp">0</span></div>
+  <div>Lv: <span id="level">1</span></div>
+  <div>🔥 <span id="streak">0</span></div>
+</div>
+
+<div class="progress"><div class="bar" id="bar"></div></div>
+
+<input id="mins" type="number" placeholder="Minutes (25 recommended)">
+
+<div class="timer" id="timer">00:00</div>
+
+<button onclick="start()">Start</button>
+<button onclick="reset()">Reset</button>
+<button onclick="theme()">🎨</button>
+
+<div id="status">Stay focused 🚫</div>
+
+<div class="section">
+<b>🏆 Achievements</b>
+<ul id="ach"></ul>
+</div>
+
+<div class="section">
+<b>🛒 Shop</b><br>
+<button onclick="buy('shield')">Focus Shield (50 XP)</button>
+<button onclick="buy('theme')">Unlock Theme (30 XP)</button>
+</div>
+
+<div class="section">
+<b>📊 Today</b><br>
+Time: <span id="timeToday">0</span> min<br>
+Sessions: <span id="sessions">0</span>
+</div>
+
+<audio id="sound" src="https://www.soundjay.com/buttons/sounds/button-3.mp3"></audio>
+
+</div>
+
+<script>
+let sec=0, run=false, timer;
+let xp=+localStorage.xp||0;
+let level=+localStorage.level||1;
+let streak=+localStorage.streak||0;
+let last=localStorage.last||"";
+let achievements=JSON.parse(localStorage.ach||"[]");
+let todayTime=+localStorage.todayTime||0;
+let sessions=+localStorage.sessions||0;
+let shield=false;
+
+/* UI */
+function update(){
+  xpEl.textContent=xp;
+  levelEl.textContent=level;
+  streakEl.textContent=streak;
+  bar.style.width=(xp/(level*50))*100+"%";
+  timeToday.textContent=todayTime;
+  sessionsEl.textContent=sessions;
+
+  ach.innerHTML="";
+  achievements.forEach(a=>{
+    ach.innerHTML+=`<li>${a}</li>`;
+  });
+}
+
+/* Timer */
+function format(){
+  let m=Math.floor(sec/60),s=sec%60;
+  timerEl.textContent=`${m.toString().padStart(2,"0")}:${s.toString().padStart(2,"0")}`;
+}
+
+function start(){
+  if(run) return;
+  let m=mins.value;
+  if(!m) return alert("Enter minutes");
+
+  sec=m*60;
+  run=true;
+  format();
+
+  timer=setInterval(()=>{
+    sec--; format();
+    if(sec<=0){
+      clearInterval(timer);
+      run=false;
+      complete(m);
+    }
+  },1000);
+
+  play();
+}
+
+function reset(){
+  clearInterval(timer);
+  run=false;
+  sec=0;
+  format();
+}
+
+/* Complete */
+function complete(m){
+  let gain=m*2;
+  xp+=gain;
+  todayTime+=+m;
+  sessions++;
+
+  if(xp>=level*50){
+    xp=0; level++;
+    addAch("Level Up!");
+    play();
+  }
+
+  updateStreak();
+  addAchCheck();
+
+  save();
+  update();
+}
+
+/* Streak */
+function updateStreak(){
+  let t=new Date().toDateString();
+  if(last){
+    let diff=(new Date(t)-new Date(last))/86400000;
+    if(diff==1) streak++;
+    else if(diff>1) streak=1;
+  } else streak=1;
+  last=t;
+}
+
+/* Achievements */
+function addAch(a){
+  if(!achievements.includes(a)){
+    achievements.push(a);
+  }
+}
+
+function addAchCheck(){
+  if(sessions==1) addAch("First Session 🎉");
+  if(streak>=3) addAch("3 Day Streak 🔥");
+  if(xp>=100) addAch("100 XP 💯");
+}
+
+/* Shop */
+function buy(item){
+  if(item=="shield" && xp>=50){
+    xp-=50; shield=true;
+    alert("Shield activated!");
+  }
+  if(item=="theme" && xp>=30){
+    xp-=30;
+    document.body.classList.toggle("neon");
+  }
+  update(); save();
+}
+
+/* Theme */
+let t=0;
+function theme(){
+  let arr=["","dark","neon"];
+  document.body.className=arr[t];
+  t=(t+1)%arr.length;
+}
+
+/* Anti distraction */
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden && run){
+    if(shield){
+      shield=false;
+      status.textContent="Shield saved you 🛡️";
+    } else {
+      clearInterval(timer);
+      run=false;
+      xp=Math.max(0,xp-15);
+      status.textContent="Focus broken! -15 XP";
+    }
+    update();
+  }
+});
+
+/* Sound */
+function play(){
+  sound.currentTime=0;
+  sound.play();
+}
+
+/* Save */
+function save(){
+  localStorage.xp=xp;
+  localStorage.level=level;
+  localStorage.streak=streak;
+  localStorage.last=last;
+  localStorage.ach=JSON.stringify(achievements);
+  localStorage.todayTime=todayTime;
+  localStorage.sessions=sessions;
+}
+
+/* Init */
+const xpEl=xp,levelEl=level,streakEl=streak,bar=document.getElementById("bar"),
+timerEl=document.getElementById("timer"),
+mins=document.getElementById("mins"),
+ach=document.getElementById("ach"),
+timeToday=document.getElementById("timeToday"),
+sessionsEl=document.getElementById("sessions"),
+status=document.getElementById("status"),
+sound=document.getElementById("sound");
+
+format();
+update();
+</script>
+
+</body>
+</html>
